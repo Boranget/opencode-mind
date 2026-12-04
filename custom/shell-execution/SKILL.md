@@ -1,6 +1,6 @@
 ---
 name: shell-execution
-description: shell_executor 的前置硬约束与慢命令执行规范（Windows PowerShell 5.1 / PowerShell 7+）。凡要通过 shell_executor 跑任何命令，必须先加载本技能。覆盖：环境检测与 A/B 路线选择、语法坑（if/foreach 塞参数位整段不执行、禁 && || 与 2>&1 管道、Get-Content 必带 -Encoding UTF8 否则中文吞行且行数变少）、文本优先走 opencode-tools MCP、后台启动+轮询+两级终止、日志截断、归因三分离。
+description: shell_executor 的前置硬约束与慢命令执行规范（Windows PowerShell 5.1 / PowerShell 7+）。凡要通过 shell_executor 跑任何命令，必须先加载本技能。覆盖：环境检测与 A/B 路线选择、语法坑（if/foreach 塞参数位整段不执行、禁 && || 与 2>&1 管道、Get-Content 必带 -Encoding UTF8 否则中文吞行且行数变少）、**交互式命令去交互化（本宿主无 TTY、stdin 是空管道会阻塞）**、文本优先走 opencode-tools MCP、后台启动+轮询+两级终止、日志截断、归因三分离。
 always_on: true
 ---
 
@@ -84,6 +84,50 @@ $c = @(
 - 机器级 PATH 已更新，但**当前进程看不到**（环境块是启动快照），`where pwsh` 在本会话仍可能失败；新开终端才生效。判断可用性一律直调绝对路径，别信 `where`。
 - `shell_executor` 宿主**不会自动切换**到 pwsh，仍是 powershell.exe 5.1。装 pwsh 的意义只是「可以 `pwsh -File` 跑脚本」，不是「宿主变强了」。
 - 安装失败（下载 404、哈希不符、UAC 被拒）一律**回退 B 路线**继续原任务，不许反复重试安装。
+
+### 0.7 交互式命令：没有 TTY，只有阻塞
+
+**实测结论（先看这条，决定一切）：**
+
+| 项 | 实测结果 | 含义 |
+| --- | --- | --- |
+| stdin 状态 | `cmd /c "set /p x="` 阻塞 5 秒不返回，只能强杀 | stdin 是**打开的空管道**，Agent **无法注入任何输入** |
+| 唯一结局 | 要么立刻出结果，要么挂到宿主超时（约 20 秒）后失败 | 本环境不存在「交互」，只有「去交互化」或「白等 20 秒」 |
+| pager 风险 | `git log` 不加 `--no-pager` 重定向到文件，退出码 0、输出完整 | stdout 非 TTY 时 git 自动禁用 pager，**主风险不在 pager** |
+| 真实风险 | 读 stdin 的命令、拉起编辑器的命令 | 这两类才必挂 |
+
+**本机危险默认值（实测，未改过）：** `git var GIT_EDITOR` = `vim`，`git var GIT_PAGER` = `less`，`git config --global` 的 `core.pager` / `core.editor` 均为空。裸跑 `git commit` 会直接拉 vim 等输入。
+
+**命令族对照表（左边一律禁裸跑）：**
+
+| 命令族 | 挂起原因 | 去交互写法 |
+| --- | --- | --- |
+| git 阅读类 `log` / `diff` / `show` | pager 等翻页（强制分页时） | `git --no-pager diff`，或 `-c core.pager=cat` |
+| git 提交类 `commit` / `merge` / `tag -a` | 拉 vim 要 message | `git commit -m "..."` 或 `-F <文件>`；`git merge --no-edit`；`git tag -a v1 -m "..."` |
+| `rebase -i` / `commit --amend` | 拉编辑器 | 先置 `GIT_SEQUENCE_EDITOR=true`、`GIT_EDITOR=true` |
+| `add -p` / `checkout -p` / `stash -p` | 逐块问 y/n | 改 `git add <路径>`、`git checkout -- <路径>`，不用 `-p` |
+| `ssh` / `git push` 认证 | 等密码 / 首次指纹 | `$env:GIT_TERMINAL_PROMPT='0'`；`ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new` |
+| `less` / `more` / `man` | 自带分页 | `$env:PAGER='cat'`、`$env:LESS='-FRX'` |
+| `npm init` / `apt` / 各类安装器 | 等 y/N | `-y` / `--yes` / `--non-interactive`；PS cmdlet 加 `-Confirm:$false` |
+| `python` / `node` 裸进 REPL | 等输入 | `python -c "..."`、`node -e "..."`，或脚本落盘再执行 |
+| `Read-Host` / `set /p` / `pause` | 读 stdin | 删掉。需要参数就由调用方直接给 |
+
+**兜底三板斧（拿不准就先上，成本极低）：**
+
+1. **stdin 显式接 NUL**：`cmd /c "... < NUL"`。读不到立刻得 EOF 快速失败，好过挂满宿主超时。
+2. **一次性环境变量预置**（写在同一次调用的最前面）：
+
+```powershell
+$env:PAGER='cat'; $env:GIT_PAGER='cat'; $env:LESS='-FRX'; $env:GIT_TERMINAL_PROMPT='0'
+$env:GIT_EDITOR='true'; $env:GIT_SEQUENCE_EDITOR='true'; $env:EDITOR='true'
+```
+
+   环境变量**只在本次 shell 调用内有效**（每次调用都是新进程），跨调用必须重设，或写进 `.ps1` 脚本头部。
+3. **外层超时守护**：可能交互的命令一律按 §3 S1 后台启动 + S2 轮询 + 到点 S3 强杀，禁止同步裸跑吃满 20 秒宿主超时。
+
+**必须真交互时（UAC、ssh 密码、二次验证）：** 不要在 shell 里「喂」输入。改为弹独立可见窗口交给用户：`Start-Process powershell -ArgumentList '-NoExit','-Command','<命令>'`，Agent 侧立即返回，用户在该窗口操作完毕后，用产物文件 / 退出码验证结果。
+
+**判据一句话**：命令里出现 `-p`、`Read-Host`、`set /p`、`pause`、`vim`、`less`、`more`、不带 `-m` 的 `commit`、`rebase -i`、无 `BatchMode` 的 `ssh` → **先改造，再执行**。
 
 ## 1. 语法硬坑（实测，违反即整段作废）
 
