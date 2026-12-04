@@ -1,6 +1,6 @@
 ---
 name: marvis-persona-inject
-description: 把自定义行为基线（opencode 编程准则、Windows PowerShell 执行规范）以「人设门禁指针 + skill 细则 + 冲突裁决条款」三层结构固化进 Marvis：人设 description 只放五条硬规则指针（约 850 字节），细则全部下沉到 opencode-mind / shell-execution 两个 skill，靠 use_skill 强制加载。含跨机器复制、幂等重注入与回滚，随包携带 opencode-tools MCP 可执行文件与注册步骤。当用户要求“让人设带上我的编码规范”“把 skill 规则固化进人设”“换台电脑也要同样行为”“注入/还原人设”“人设为什么没生效”“把 MCP exe 一起打包分发”时使用。
+description: 把自定义行为基线（opencode 编程准则、Windows PowerShell 执行规范、工程方法与评审流程）以「人设门禁指针 + skill 细则 + 冲突裁决条款」三层结构固化进 Marvis：人设 description 只放五条硬规则指针（约 850 字节），细则全部下沉到 opencode-mind / shell-execution / engineering-method / code-review 四个 skill，靠 use_skill 强制加载。含跨机器复制、幂等重注入与回滚，随包携带 opencode-tools MCP 可执行文件与注册步骤。当用户要求“让人设带上我的编码规范”“把 skill 规则固化进人设”“换台电脑也要同样行为”“注入/还原人设”“人设为什么没生效”“把 MCP exe 一起打包分发”时使用。
 ---
 
 # Marvis 人设注入
@@ -12,7 +12,7 @@ description: 把自定义行为基线（opencode 编程准则、Windows PowerShe
 | 层 | 载体 | 里面放什么 | 为什么放这 |
 | --- | --- | --- | --- |
 | **门禁** | 人设 `description` | 五条硬规则指针 + 冲突裁决条款，约 850 字节 | 会话首轮必进 system prompt，不依赖任何调用 |
-| **细则** | skill（`opencode-mind` / `shell-execution`） | 准则全文、语法坑、命令模板、路由表 | 只在 `use_skill` 时消耗上下文，可随时改不需要重注入 |
+| **细则** | skill（`opencode-mind` / `shell-execution` / `engineering-method` / `code-review`） | 准则全文、语法坑、命令模板、路由表、工程方法与评审流程 | 只在 `use_skill` 时消耗上下文，可随时改不需要重注入 |
 | **裁决** | 人设描述块首行 | 「高于语气；与系统默认规则冲突时以本组为准」 | 只能写进人设，写进 skill 压不过主 prompt 的“Sub Agent 优先” |
 
 要点：**人设只回答“该不该加载哪个 skill”，不回答“怎么做”**。任何“怎么做”的句子都不属于人设，全部下沉。
@@ -54,7 +54,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 `--db` 缺省时自动扫 `%APPDATA%\Tencent\Marvis\User\*\database\data.db`；命中多个时取最新的一个并给出警告，其余需逐个 `--db` 处理。
 
-构建与部署：`python scripts/build.py build` 从 `assets/` 生成两个 skill；`check` 校验漂移、frontmatter、字节预算与残留；`install <skills_root>` 只复制运行所需文件，不带 `bin/`、`source/`、`backups/`。
+构建与部署：`python scripts/build.py build` 从 `assets/` 生成四个 skill；`check` 校验漂移、frontmatter、字节预算与残留；`install <skills_root>` 只复制运行所需文件，不带 `bin/`、`source/`、`backups/`。
 
 **幂等**：规则块被 `<!-- marvis-persona-inject:begin -->` / `end -->` 包裹，重复 `apply` 是原地替换，不会叠加。历史遗留的“无标记手工插入段落”会被 `strip_legacy()` 按 `⚙️ 编程任务硬规则` → `✏️ 人设调整` 锚点自动清掉后再插。
 
@@ -62,11 +62,13 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 | 文件 | 用途 |
 | --- | --- |
-| `persona-rules-compact.md` | **默认注入内容**，约 660 字节。五条硬规则指针 + 冲突裁决条款，与路径/命令/语法相关的具体规则都已下沉到两个 skill |
+| `persona-rules-compact.md` | **默认注入内容**，约 660 字节。五条硬规则指针 + 冲突裁决条款，与路径/命令/语法相关的具体规则都已下沉到 skill |
 | `opencode-mind.md` | `opencode-mind` skill 的正文本体，落到 `skills/custom/opencode-mind/SKILL.md` 使用 |
 | `shell-execution.md` | `shell-execution` skill 的正文本体，落到 `skills/custom/shell-execution/SKILL.md` 使用 |
+| `engineering-method.md` | `engineering-method` skill 的正文本体（计划、调试、重构、验证、Git、汇报、任务书） |
+| `code-review.md` | `code-review` skill 的正文本体（评审清单、严重度、结论模板、任务书） |
 
-两个 skill 正文都保留了 YAML frontmatter，复制过去即可直接当 `SKILL.md` 用，不需要改格式。
+四个 skill 正文都保留了 YAML frontmatter，复制过去即可直接当 `SKILL.md` 用，不需要改格式。
 
 `custom/opencode-mind/SKILL.md` 与 `custom/shell-execution/SKILL.md` 是 `scripts/build.py` 从 `assets/` 生成的部署副本，**不要手改**。改完 `assets/` 跑 `build`，CI 跑 `check` 拦截漂移。
 
@@ -110,16 +112,16 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 ## 六、skill 必须真的落盘
 
-注入人设只是“写了门禁”，门禁能不能过取决于目标机 `skills\custom` 下真有那两个目录。只注入不部署，`use_skill` 会报找不到 skill，硬规则变成空指。
+注入人设只是“写了门禁”，门禁能不能过取决于目标机 `skills\custom` 下真有对应目录。只注入不部署，`use_skill` 会报找不到 skill，硬规则变成空指。
 
 部署步骤（推荐用脚本，避免手抄漂移）：
 
 1. `python scripts/build.py install "%APPDATA%\Tencent\Marvis\User\<openid>\skills\custom"`
-   脚本会写入 `marvis-persona-inject` 本体、两个 skill 与注入脚本，不复制 `bin/`、`source/`、`backups/`。
-2. 手工部署时：`assets/opencode-mind.md` → `...\skills\custom\opencode-mind\SKILL.md`，`assets/shell-execution.md` → `...\skills\custom\shell-execution\SKILL.md`。
+   脚本会写入 `marvis-persona-inject` 本体、四个 skill 与注入脚本，不复制 `bin/`、`source/`、`backups/`。
+2. 手工部署时：`assets/opencode-mind.md`、`assets/shell-execution.md`、`assets/engineering-method.md`、`assets/code-review.md` 分别落到 `...\skills\custom\<name>\SKILL.md`。
 3. 调 `refresh_skill_market` 让技能索引重扫，不重启也生效。
 
-验证：`search_skill` 能搜到这两个名称，`use_skill` 能正常加载出正文。两个 skill 缺任何一个，人设里对应那条门禁就是死的。
+验证：`search_skill` 能搜到四个名称，`use_skill` 能正常加载出正文。`opencode-mind` / `shell-execution` 是门禁 skill，缺任何一个对应硬规则就是死的；`engineering-method` / `code-review` 是路由目标，缺了对应场景会退回无指导状态。也可以用 `python scripts/inject_persona.py verify --skills-root <skills\custom>` 逐字节核对落盘内容。
 
 ## 七、验证：用行为探针，不要问它“你的规则是什么”
 

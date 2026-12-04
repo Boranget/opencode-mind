@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""单源构建：`assets/` 是唯一手写源，`custom/` 下的两个 skill 是生成物。
+"""单源构建：`assets/` 是唯一手写源，`custom/` 下的四个 skill 是生成物。
 
 用法:
   python scripts/build.py build
@@ -7,10 +7,12 @@
   python scripts/build.py install <skills_root>
 
 映射:
-  assets/opencode-mind.md    -> custom/opencode-mind/SKILL.md
-  assets/shell-execution.md  -> custom/shell-execution/SKILL.md
+  assets/opencode-mind.md       -> custom/opencode-mind/SKILL.md
+  assets/shell-execution.md     -> custom/shell-execution/SKILL.md
+  assets/engineering-method.md  -> custom/engineering-method/SKILL.md
+  assets/code-review.md         -> custom/code-review/SKILL.md
 
-不要手改 `custom/` 下的这两个 SKILL.md；改完 assets 后跑 build。
+不要手改 `custom/` 下的这四个 SKILL.md；改完 assets 后跑 build。
 `check` 用于 CI，任何漂移、死字段、超预算、残留副本都会让它非零退出。
 """
 
@@ -27,6 +29,8 @@ CUSTOM = ROOT / "custom"
 GENERATED = {
     ASSETS / "opencode-mind.md": CUSTOM / "opencode-mind" / "SKILL.md",
     ASSETS / "shell-execution.md": CUSTOM / "shell-execution" / "SKILL.md",
+    ASSETS / "engineering-method.md": CUSTOM / "engineering-method" / "SKILL.md",
+    ASSETS / "code-review.md": CUSTOM / "code-review" / "SKILL.md",
 }
 
 PERSONA_RULES = ASSETS / "persona-rules-compact.md"
@@ -112,7 +116,13 @@ def install(skills_root: Path) -> list[Path]:
         written.append(dst)
 
     copy(ROOT / "SKILL.md", target / "SKILL.md")
-    for name in ("persona-rules-compact.md", "opencode-mind.md", "shell-execution.md"):
+    for name in (
+        "persona-rules-compact.md",
+        "opencode-mind.md",
+        "shell-execution.md",
+        "engineering-method.md",
+        "code-review.md",
+    ):
         copy(ASSETS / name, target / "assets" / name)
     copy(ROOT / "scripts" / "inject_persona.py", target / "scripts" / "inject_persona.py")
 
@@ -126,7 +136,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="marvis-persona-inject 单源构建")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("build", help="从 assets 生成 custom 下的两个 skill")
+    sub.add_parser("build", help="从 assets 生成 custom 下的四个 skill")
     sub.add_parser("check", help="校验生成物、frontmatter、字节预算与残留")
 
     ip = sub.add_parser("install", help="把精简技能包部署到 Marvis skills 目录")
