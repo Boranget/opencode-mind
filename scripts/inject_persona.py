@@ -21,12 +21,17 @@ import argparse
 import glob
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
 
 BEGIN = "<!-- marvis-persona-inject:begin -->"
 END = "<!-- marvis-persona-inject:end -->"
+
+# 与仓库根目录 VERSION 保持一致；verify 会打印注入块版本
+RULES_VERSION = "0.2.0"
+VERSION_MARKER = f"<!-- rules:v{RULES_VERSION} -->"
 
 # 实测 851 字节可完整注入，862 是接近上限的安全线
 PERSONA_BYTE_LIMIT = 862
@@ -136,18 +141,19 @@ def compose(desc, rules):
         raise ValueError("标记区不完整：BEGIN 与 END 必须同时存在，请先手工修复")
     if desc.count(BEGIN) > 1 or desc.count(END) > 1:
         raise ValueError("标记区重复：BEGIN/END 出现多次，请先手工修复")
+    body = VERSION_MARKER + "\n" + rules.strip()
     if has_begin:
         pre = desc[: desc.index(BEGIN)]
         post = desc[desc.index(END) + len(END):]
-        merged = pre.rstrip() + "\n\n" + BEGIN + "\n" + rules.strip() + "\n" + END + post
+        merged = pre.rstrip() + "\n\n" + BEGIN + "\n" + body + "\n" + END + post
         return merged.strip() + "\n"
     desc = strip_legacy(desc)
     # 插到人设调整段之前，保持展示结构
     if LEGACY_TAIL in desc:
         i = desc.index(LEGACY_TAIL)
-        return (desc[:i].rstrip() + "\n\n" + BEGIN + "\n" + rules.strip() + "\n" + END
+        return (desc[:i].rstrip() + "\n\n" + BEGIN + "\n" + body + "\n" + END
                 + "\n\n" + desc[i:]).strip() + "\n"
-    return (desc.rstrip() + "\n\n" + BEGIN + "\n" + rules.strip() + "\n" + END).strip() + "\n"
+    return (desc.rstrip() + "\n\n" + BEGIN + "\n" + body + "\n" + END).strip() + "\n"
 
 
 # ---------- 命令 ----------
@@ -209,6 +215,8 @@ def cmd_verify(args):
         body = desc[desc.index(BEGIN) + len(BEGIN): desc.index(END)].strip()
         body_bytes = len(body.encode("utf-8"))
         remain = PERSONA_BYTE_LIMIT - body_bytes
+        m = re.search(r"<!-- rules:v([^\s]+) -->", body)
+        print(f"规则版本        = {m.group(1) if m else '缺失'}")
         print(f"规则块          = {len(body)} 字符 / {body_bytes} 字节（预算 {PERSONA_BYTE_LIMIT}，余 {remain}）")
         print(f"                首行: {body.splitlines()[0] if body else '(空)'}")
     print(f"cloud_last_modified = {p.get('cloud_last_modified')}  updated_at = {p.get('updated_at')}")
@@ -249,7 +257,8 @@ def cmd_apply(args):
     if not rules.strip():
         sys.exit("[ERR] 规则文件为空")
 
-    size = len(rules.strip().encode("utf-8"))
+    body = VERSION_MARKER + "\n" + rules.strip()
+    size = len(body.encode("utf-8"))
     if size > PERSONA_BYTE_LIMIT and not getattr(args, "force", False):
         sys.exit(f"[ERR] 规则块 {size} 字节，超过 {PERSONA_BYTE_LIMIT} 上限；确认要超限请加 --force")
 

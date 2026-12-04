@@ -92,6 +92,14 @@ class InjectPersonaTest(unittest.TestCase):
         self.assertIn("规则一", out)
         self.assertTrue(out.startswith("原始人设"))
 
+    def test_compose_adds_version_marker(self):
+        out = ip.compose("原始人设", "规则一")
+        self.assertIn(ip.VERSION_MARKER, out)
+
+    def test_rules_version_matches_version_file(self):
+        version = (SCRIPTS.parent / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(ip.RULES_VERSION, version)
+
     def test_compose_is_idempotent(self):
         once = ip.compose("原始人设", "规则一")
         twice = ip.compose(once, "规则一")
@@ -199,6 +207,13 @@ class InjectPersonaTest(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("字节", out)
         self.assertIn(str(ip.PERSONA_BYTE_LIMIT), out)
+
+    def test_verify_reports_version(self):
+        ip.cmd_apply(self.apply_args())
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ip.cmd_verify(argparse.Namespace(db=self.db, skills_root=None))
+        self.assertIn(ip.RULES_VERSION, buf.getvalue())
 
     def test_verify_skill_hash(self):
         skills = self.root / "skills"
