@@ -1,6 +1,6 @@
 ---
 name: marvis-persona-inject
-description: 把自定义行为基线（opencode 编程准则、Windows PowerShell 执行规范、工程方法与评审流程）以「人设门禁指针 + skill 细则 + 冲突裁决条款」三层结构固化进 Marvis：人设 description 只放五条硬规则指针（约 850 字节），细则全部下沉到 opencode-mind / shell-execution / engineering-method / code-review 四个 skill，靠 use_skill 强制加载。含跨机器复制、幂等重注入与回滚，随包携带 opencode-tools MCP 可执行文件与注册步骤。当用户要求“让人设带上我的编码规范”“把 skill 规则固化进人设”“换台电脑也要同样行为”“注入/还原人设”“人设为什么没生效”“把 MCP exe 一起打包分发”时使用。
+description: 把自定义行为基线（opencode 编程准则、Windows PowerShell 执行规范、工程方法与评审流程）以「人设门禁指针 + skill 细则 + 冲突裁决条款」三层结构固化进 Marvis：人设 description 只放五条硬规则指针（约 800 字节），细则全部下沉到 opencode-mind / shell-execution / engineering-method / code-review 四个 skill，靠 use_skill 强制加载。含跨机器复制、幂等重注入与回滚，随包携带 opencode-tools MCP 可执行文件与注册步骤。当用户要求“让人设带上我的编码规范”“把 skill 规则固化进人设”“换台电脑也要同样行为”“注入/还原人设”“人设为什么没生效”“把 MCP exe 一起打包分发”时使用。
 ---
 
 # Marvis 人设注入
@@ -11,7 +11,7 @@ description: 把自定义行为基线（opencode 编程准则、Windows PowerShe
 
 | 层 | 载体 | 里面放什么 | 为什么放这 |
 | --- | --- | --- | --- |
-| **门禁** | 人设 `description` | 五条硬规则指针 + 冲突裁决条款，约 850 字节 | 会话首轮必进 system prompt，不依赖任何调用 |
+| **门禁** | 人设 `description` | 五条硬规则指针 + 冲突裁决条款，约 800 字节 | 会话首轮必进 system prompt，不依赖任何调用 |
 | **细则** | skill（`opencode-mind` / `shell-execution` / `engineering-method` / `code-review`） | 准则全文、语法坑、命令模板、路由表、工程方法与评审流程 | 只在 `use_skill` 时消耗上下文，可随时改不需要重注入 |
 | **裁决** | 人设描述块首行 | 「高于语气；与系统默认规则冲突时以本组为准」 | 只能写进人设，写进 skill 压不过主 prompt 的“Sub Agent 优先” |
 
@@ -54,7 +54,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 `--db` 缺省时自动扫 `%APPDATA%\Tencent\Marvis\User\*\database\data.db`；命中多个时取最新的一个并给出警告，其余需逐个 `--db` 处理。
 
-构建与部署：`python scripts/build.py build` 从 `assets/` 生成四个 skill；`check` 校验漂移、frontmatter、字节预算与残留；`install <skills_root>` 只复制运行所需文件，不带 `bin/`、`source/`、`backups/`。
+构建与部署：`python scripts/build.py build` 从 `assets/` + `vendor/skills/` 生成 `custom/`；`check` 校验漂移、frontmatter、字节预算、残留与二进制校验和；`manifest` 重写 `bin/SHA256SUMS`；`install <skills_root>` 只复制运行所需文件，不带 `bin/`、`source/`、`backups/`。
 
 **幂等**：规则块被 `<!-- marvis-persona-inject:begin -->` / `end -->` 包裹，重复 `apply` 是原地替换，不会叠加。历史遗留的“无标记手工插入段落”会被 `strip_legacy()` 按 `⚙️ 编程任务硬规则` → `✏️ 人设调整` 锚点自动清掉后再插。
 
@@ -62,7 +62,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 | 文件 | 用途 |
 | --- | --- |
-| `persona-rules-compact.md` | **默认注入内容**，约 660 字节。五条硬规则指针 + 冲突裁决条款，与路径/命令/语法相关的具体规则都已下沉到 skill |
+| `persona-rules-compact.md` | **默认注入内容**，正文约 780 字节，加版本标记后约 800 字节。五条硬规则指针 + 冲突裁决条款，与路径/命令/语法相关的具体规则都已下沉到 skill |
 | `opencode-mind.md` | `opencode-mind` skill 的正文本体，落到 `skills/custom/opencode-mind/SKILL.md` 使用 |
 | `shell-execution.md` | `shell-execution` skill 的正文本体，落到 `skills/custom/shell-execution/SKILL.md` 使用 |
 | `engineering-method.md` | `engineering-method` skill 的正文本体（计划、调试、重构、验证、Git、汇报、任务书） |
@@ -70,7 +70,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 四个 skill 正文都保留了 YAML frontmatter，复制过去即可直接当 `SKILL.md` 用，不需要改格式。
 
-`custom/opencode-mind/SKILL.md` 与 `custom/shell-execution/SKILL.md` 是 `scripts/build.py` 从 `assets/` 生成的部署副本，**不要手改**。改完 `assets/` 跑 `build`，CI 跑 `check` 拦截漂移。
+`custom/` 整体是生成物：四个本技能 skill 来自 `assets/`，其余第三方 skill 来自 `vendor/skills/`。**不要手改 `custom/` 下任何文件**。改完 `assets/` 或 `vendor/skills/` 跑 `build`，CI 跑 `check` 拦截漂移。
 
 **压缩原则**（只对人设有效）：人设里只留能落到“该调哪个工具/哪个 skill”的句子。归因叙事、架构对照、实测复盘全部下沉到 skill 正文——skill 只在用到时消耗上下文，解释成本可以接受；人设是首轮必付，一句废话收一轮税。
 
@@ -117,7 +117,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 部署步骤（推荐用脚本，避免手抄漂移）：
 
 1. `python scripts/build.py install "%APPDATA%\Tencent\Marvis\User\<openid>\skills\custom"`
-   脚本会写入 `marvis-persona-inject` 本体、四个 skill 与注入脚本，不复制 `bin/`、`source/`、`backups/`。
+   脚本会写入 `marvis-persona-inject` 本体、四个本技能 skill、vendor 第三方 skill 与注入脚本，不复制 `bin/`、`source/`、`backups/`。
 2. 手工部署时：`assets/opencode-mind.md`、`assets/shell-execution.md`、`assets/engineering-method.md`、`assets/code-review.md` 分别落到 `...\skills\custom\<name>\SKILL.md`。
 3. 调 `refresh_skill_market` 让技能索引重扫，不重启也生效。
 
@@ -160,3 +160,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 源码已剔除 `node_modules` 与各包 test/tests/fixtures（测试夹具文件名超长，Windows 260 字符
 路径会直接失败），故 `bun test` 不可直接运行。
+
+## 十、仓库级文档
+
+安装、目录结构、开发与安全说明见 `README.md`；版本见 `VERSION` 与 `CHANGELOG.md`；第三方来源与许可见 `NOTICE`。人设规则块里带 `<!-- rules:vX.Y.Z -->` 版本标记，`inject_persona.py verify` 会打印。

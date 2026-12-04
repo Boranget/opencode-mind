@@ -1,0 +1,36 @@
+# NOTICE
+
+This repository bundles third-party material. Their licenses apply to the
+corresponding files; the MIT license in `LICENSE` applies to the rest.
+
+## opencode-tools MCP source and binary
+
+- `source/opencode/` is the source of `bin/opencode-tools-mcp.exe`.
+- Upstream: OpenCode v2.3.0 (`packages/tool-mcp` and 10 workspace dependencies).
+- License: MIT. See `source/opencode/LICENSE`.
+
+## Vendored skills
+
+`vendor/skills/` contains skills copied from the OpenCode repository:
+
+| Skill | Origin | License |
+| --- | --- | --- |
+| app-e2e-tests | OpenCode skills | MIT |
+| component-tests | OpenCode skills | MIT |
+| effect | OpenCode skills | MIT |
+| opencode-agent-design | OpenCode skills | MIT |
+| opencode-dev | OpenCode skills | MIT |
+| opencode-guide | OpenCode skills | MIT |
+| opencode-prompts | OpenCode skills | MIT |
+| opencode-report-issue | OpenCode skills | MIT |
+| rtl-aware-development | OpenCode skills | MIT |
+| sample-skill | OpenCode skills | MIT |
+| tui-tests | OpenCode skills | MIT |
+| unit-tests | OpenCode skills | MIT |
+
+`custom/` is generated from `assets/` and `vendor/skills/`; do not edit it by hand.
+
+## Trademarks
+
+Marvis, OpenCode, PowerShell and other names are trademarks of their respective
+owners. This project is not affiliated with or endorsed by them.
