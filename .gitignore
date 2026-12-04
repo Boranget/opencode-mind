@@ -1,0 +1,5 @@
+# opencode-tools-mcp.exe 约 145 MB，超过 GitHub 单文件 100 MB 硬上限，
+# 因此仓库内以 opencode-tools-mcp.exe.zip（约 60 MB）分发，克隆后解压到同目录即可。
+# 本地已解压的 exe 不入库。
+bin/*.exe
+custom/*/bin/*.exe

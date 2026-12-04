@@ -1,0 +1,6 @@
+[opencode-tool-mcp] directory=D:\boraget\opencode\opencode-dev\packages\core\.poc\work tools=read,write
+CONNECTED
+TOOLS: read(path|offset|limit), write(path|content)
+WRITE: [{"type":"text","text":"Wrote file successfully: mcp-smoke.txt"}]
+READ: [{"type":"text","text":"Read file mcp-smoke.txt, lines 1-2\n1: written through mcp\n2: second line"}]
+SMOKE OK
