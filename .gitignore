@@ -12,3 +12,7 @@ persona-backup-*.json
 # Only bin/opencode-tools-mcp.exe.zip is a distribution artifact.
 # Any other zip is a duplicate copy and should not be committed.
 custom/*/bin/*.zip
+
+# Python bytecode from tests / local runs.
+__pycache__/
+*.pyc
