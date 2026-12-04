@@ -6,8 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+INJECTOR_SCRIPTS = ROOT / "skills" / "marvis-persona-inject" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(INJECTOR_SCRIPTS))
 
 import build  # noqa: E402
 import inject_persona as ip  # noqa: E402

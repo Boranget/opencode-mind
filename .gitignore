@@ -1,15 +1,14 @@
 # opencode-tools-mcp.exe is ~145 MB, above GitHub's 100 MB single-file limit.
-# The repo ships bin/opencode-tools-mcp.exe.zip (~60 MB); unzip it next to the
-# archive before use. The extracted exe must never be committed.
-bin/*.exe
+# The repo ships skills/marvis-persona-inject/bin/opencode-tools-mcp.exe.zip
+# (~60 MB); unzip it next to the archive before use. The extracted exe must
+# never be committed.
 skills/*/bin/*.exe
 
 # Runtime persona backups may contain personal data.
-backups/
 skills/*/backups/
 persona-backup-*.json
 
-# Only bin/opencode-tools-mcp.exe.zip is a distribution artifact.
+# Only the injector's bin/opencode-tools-mcp.exe.zip is a distribution artifact.
 # Any other zip is a duplicate copy and should not be committed.
 skills/*/bin/*.zip
 

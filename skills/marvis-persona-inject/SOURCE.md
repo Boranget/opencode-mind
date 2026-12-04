@@ -1,11 +1,12 @@
 # opencode-tools MCP 源码与二次开发说明
 
-本目录 `source/opencode/` 是 `bin/opencode-tools-mcp.exe` 对应的完整可编辑源码，
+`skills/marvis-persona-inject/source/opencode/` 是
+`skills/marvis-persona-inject/bin/opencode-tools-mcp.exe` 对应的完整可编辑源码，
 即 opencode 仓库 `packages/tool-mcp` 及其 10 个 workspace 传递依赖包。
 
 ## 一、源码范围
 
-`source/opencode/` 根目录保留构建所需工程文件：package.json、bun.lock、bunfig.toml、
+`skills/marvis-persona-inject/source/opencode/` 根目录保留构建所需工程文件：package.json、bun.lock、bunfig.toml、
 tsconfig.json、turbo.json、LICENSE。
 
 包含 11 个包（约 1360 文件 / 16.8 MB）：
@@ -40,7 +41,7 @@ docs / examples（测试录制夹具文件名超长，Windows 上触发 260 字�
 
 ## 三、本地运行（开发态，不编译）
 
-    cd source/opencode
+    cd skills/marvis-persona-inject/source/opencode
     bun install
     cd packages/tool-mcp
     bun run start
@@ -50,14 +51,14 @@ docs / examples（测试录制夹具文件名超长，Windows 上触发 260 字�
 
 ## 四、重新编译为单文件 exe
 
-    cd source/opencode
+    cd skills/marvis-persona-inject/source/opencode
     bun install
     cd packages/tool-mcp
     bun build ./src/bin.ts --compile --outfile opencode-tools-mcp.exe
 
 产物约 145 MB（Bun 单文件打包自带 runtime）。替换步骤：
 
-1. 复制到稳定路径（不要放在 skills/custom 下，技能重装或升级会删目录导致 MCP 静默失联），
+1. 复制到稳定路径（不要放在 skills/ 下，技能重装或升级会删目录导致 MCP 静默失联），
    例如 %APPDATA%\Tencent\Marvis\User\<openid>\mcp\opencode-tools\opencode-tools-mcp.exe
 2. 覆盖后 mcp_disable -> mcp_enable（只覆盖文件不重启，旧进程仍在跑旧二进制）
 3. 自检：tool_count=5 为正常态
@@ -73,4 +74,4 @@ docs / examples（测试录制夹具文件名超长，Windows 上触发 260 字�
 
 - 原始仓库 .git 为空，本包不含提交历史，无法 git pull 跟随上游。
 - 上游版本：opencode v2.3.0。
-- 授权：MIT（见 source/opencode/LICENSE）。
+- 授权：MIT（见 skills/marvis-persona-inject/source/opencode/LICENSE）。

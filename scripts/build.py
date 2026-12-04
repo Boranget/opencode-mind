@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""skill 仓库校验：`skills/` 是唯一 skill 树，`assets/` 只放人设正文。
+"""skill 仓库校验：`skills/` 是唯一 skill 树，每个 skill 一个目录。
 
 用法:
   python scripts/build.py check
@@ -7,7 +7,7 @@
 
 目录约定:
   skills/<name>/SKILL.md   每个 skill 的唯一源，Marvis 直接读取
-  assets/persona-rules-compact.md   人设正文（不是 skill）
+  skills/marvis-persona-inject/   injector 技能包（SKILL.md + assets + scripts + bin + source）
 
 `check` 用于 CI：skill 目录结构、frontmatter、人设字节预算、
 二进制校验和与残留副本，任何一项不合格都非零退出。
@@ -22,15 +22,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
-ASSETS = ROOT / "assets"
-PERSONA_RULES = ASSETS / "persona-rules-compact.md"
+INJECTOR = SKILLS / "marvis-persona-inject"
+PERSONA_RULES = INJECTOR / "assets" / "persona-rules-compact.md"
 PERSONA_BYTE_LIMIT = 862
-VERSION_FILE = ROOT / "VERSION"
-BIN_ZIP = ROOT / "bin" / "opencode-tools-mcp.exe.zip"
-SHA256SUMS = ROOT / "bin" / "SHA256SUMS"
+VERSION_FILE = INJECTOR / "VERSION"
+BIN_ZIP = INJECTOR / "bin" / "opencode-tools-mcp.exe.zip"
+SHA256SUMS = INJECTOR / "bin" / "SHA256SUMS"
 ALLOWED_ZIPS = {BIN_ZIP}
 
 OWN_SKILLS = (
+    "marvis-persona-inject",
     "opencode-mind",
     "shell-execution",
     "engineering-method",
@@ -88,6 +89,11 @@ def skill_dirs() -> list[Path]:
     return sorted(p for p in SKILLS.iterdir() if p.is_dir())
 
 
+def _is_runtime_backup(path: Path) -> bool:
+    """backups/ 是 gitignore 的运行时数据，不参与仓库残留检查。"""
+    return "backups" in path.relative_to(ROOT).parts
+
+
 def _check_skill(skill_dir: Path) -> list[str]:
     errors: list[str] = []
     rel = f"skills/{skill_dir.name}"
@@ -132,15 +138,6 @@ def check() -> list[str]:
     if missing_own:
         errors.append(f"缺少本技能 skill: {missing_own}")
 
-    root_skill = ROOT / "SKILL.md"
-    meta = _frontmatter(_read(root_skill).decode("utf-8"))
-    extra = sorted(set(meta) - {"name", "description"})
-    missing = sorted({"name", "description"} - set(meta))
-    if extra:
-        errors.append(f"SKILL.md: frontmatter 含无效键 {extra}")
-    if missing:
-        errors.append(f"SKILL.md: frontmatter 缺少 {missing}")
-
     # 预算按实际注入块算（版本标记 + 正文），与 inject_persona.py 的拒绝条件一致
     size = len(_persona_block())
     if size > PERSONA_BYTE_LIMIT:
@@ -151,18 +148,25 @@ def check() -> list[str]:
     # 分发二进制必须与清单一致，避免替换 zip 后忘记更新
     if BIN_ZIP.exists():
         if not SHA256SUMS.exists():
-            errors.append("bin/SHA256SUMS 缺失（跑 python scripts/build.py manifest）")
+            errors.append(
+                f"{SHA256SUMS.relative_to(ROOT)} 缺失（跑 python scripts/build.py manifest）"
+            )
         else:
             expected = SHA256SUMS.read_text(encoding="utf-8").split()[0].lower()
             actual = _sha256(BIN_ZIP)
             if expected != actual:
-                errors.append("bin/SHA256SUMS 与 bin/opencode-tools-mcp.exe.zip 不一致")
+                errors.append(
+                    f"{SHA256SUMS.relative_to(ROOT)} 与 {BIN_ZIP.relative_to(ROOT)} 不一致"
+                )
 
     for p in SKILLS.rglob("persona-backup-*.json"):
-        errors.append(f"个人备份不应入库: {p.relative_to(ROOT)}")
+        if not _is_runtime_backup(p):
+            errors.append(f"个人备份不应入库: {p.relative_to(ROOT)}")
 
     allowed = {z.resolve() for z in ALLOWED_ZIPS}
-    for p in list((ROOT / "bin").glob("*.zip")) + list(SKILLS.rglob("*.zip")):
+    for p in SKILLS.rglob("*.zip"):
+        if _is_runtime_backup(p):
+            continue
         if p.resolve() not in allowed:
             errors.append(f"重复/多余的 zip: {p.relative_to(ROOT)}")
 

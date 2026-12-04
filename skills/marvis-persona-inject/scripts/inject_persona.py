@@ -29,7 +29,7 @@ import time
 BEGIN = "<!-- marvis-persona-inject:begin -->"
 END = "<!-- marvis-persona-inject:end -->"
 
-# 与仓库根目录 VERSION 保持一致；verify 会打印注入块版本
+# 与 skills/marvis-persona-inject/VERSION 保持一致；verify 会打印注入块版本
 RULES_VERSION = "0.2.0"
 VERSION_MARKER = f"<!-- rules:v{RULES_VERSION} -->"
 

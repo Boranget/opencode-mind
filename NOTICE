@@ -5,15 +5,17 @@ corresponding files; the MIT license in `LICENSE` applies to the rest.
 
 ## opencode-tools MCP source and binary
 
-- `source/opencode/` is the source of `bin/opencode-tools-mcp.exe`.
+- `skills/marvis-persona-inject/source/opencode/` is the source of
+  `skills/marvis-persona-inject/bin/opencode-tools-mcp.exe`.
 - Upstream: OpenCode v2.3.0 (`packages/tool-mcp` and 10 workspace dependencies).
-- License: MIT. See `source/opencode/LICENSE`.
+- License: MIT. See `skills/marvis-persona-inject/source/opencode/LICENSE`.
 
 ## Third-party skills
 
 The following directories under `skills/` are copied from the OpenCode
-repository. The four own skills (`opencode-mind`, `shell-execution`,
-`engineering-method`, `code-review`) are original to this project.
+repository. The injector (`marvis-persona-inject`) and the four behavior skills
+(`opencode-mind`, `shell-execution`, `engineering-method`, `code-review`) are
+original to this project.
 
 | Skill | Origin | License |
 | --- | --- | --- |

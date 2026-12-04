@@ -9,17 +9,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `engineering-method` skill: planning, debugging, refactoring, verification, Git discipline, reporting, task-book template.
 - `code-review` skill: review checklist, severity levels, evidence format, conclusion and task-book templates.
-- `skills/` as the behavior-baseline skill tree (16 skills), consumed directly by Marvis; the root `SKILL.md` is the injector skill.
+- `skills/` as the single skill tree (17 skills: 1 injector, 4 behavior skills, 12 third-party), consumed directly by Marvis.
 - `scripts/build.py check` / `manifest` for structure, frontmatter, budget and binary integrity.
 - `tests/` with 28 unittest cases for injection and repository consistency.
 - CI workflow (`.github/workflows/ci.yml`).
-- `bin/SHA256SUMS` and `build.py manifest` for binary integrity.
+- `skills/marvis-persona-inject/bin/SHA256SUMS` and `build.py manifest` for binary integrity.
 - Version marker `<!-- rules:vX.Y.Z -->` in the injected persona block.
 - README, LICENSE, NOTICE, CHANGELOG.
 
 ### Changed
 
 - `skills/<name>/SKILL.md` is now the only source for each skill; there is no source-to-generated copy.
+- The injector moved to `skills/marvis-persona-inject/` (`SKILL.md`, `assets/`, `scripts/`, `bin/`, `source/`), so syncing `skills/` carries every skill.
 - `assets/` now holds only `persona-rules-compact.md`, which is not a skill.
 - Persona gate ④ points to `shell-execution` instead of duplicating syntax bans.
 - Persona gate ⑤ clarifies that coding-task processes, ports and builds stay in `shell-execution`.
