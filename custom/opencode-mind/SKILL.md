@@ -51,3 +51,5 @@ Windows 上还有第二条失效通路，与上面那条**互相独立**：B 路
 
 - 本 skill 只管"怎么做"，具体领域规范以路由到的子 skill 为准；两者冲突时以子 skill 的领域约定优先。
 - 不把子 skill 正文预加载进上下文，按需 use_skill 加载即可。
+- `use_skill` 加载失败时停止并报告，不要静默退回 `read_text` / `write_file` / `shell_executor`；那会把唯一可靠的约束层绕掉。
+- 编码任务里的进程、端口、构建、测试属于 `shell-execution`；`computer-agent` 只负责 GUI / 系统交互，不接管编码任务的 shell。
