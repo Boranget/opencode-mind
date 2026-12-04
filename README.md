@@ -32,8 +32,7 @@ python scripts/inject_persona.py backup
 # 3. 注入规则块（幂等，可重复执行）
 python scripts/inject_persona.py apply
 
-# 4. 部署四个 skill + 第三方 skill 到 Marvis
-python scripts/build.py install "$env:APPDATA\Tencent\Marvis\User\<openid>\skills\custom"
+# 4. 把 skills/ 同步到 Marvis 的 skills 目录（按你的同步流程）
 ```
 
 然后在 Marvis 里调 `refresh_skill_market`，**开一个新会话**验证。当前会话不会刷新。
@@ -90,12 +89,12 @@ python scripts/inject_persona.py restore <backups\persona-backup-....json>
 ## 目录结构
 
 ```text
-assets/                 唯一手写源：人设规则 + 四个 skill 正文
+SKILL.md                injector 自身这个 skill
+skills/                 行为基线 skill 树：16 个 skill，每个 <name>/SKILL.md
+assets/                 唯一非 skill 资产：persona-rules-compact.md
 scripts/
-  build.py              单源构建：assets/vendor -> custom，含 check/install
+  build.py              check + manifest
   inject_persona.py     人设注入、备份、校验、回滚
-custom/                 生成物：完整可复制的 skills/custom 目录（不要手改）
-vendor/skills/          第三方 skill 源（从 OpenCode 复制，见 NOTICE）
 tests/                  unittest
 source/opencode/        MCP 源码（MIT）
 bin/                    MCP 可执行文件 zip + SHA256SUMS
@@ -104,16 +103,15 @@ bin/                    MCP 可执行文件 zip + SHA256SUMS
 ## 开发
 
 ```powershell
-python scripts/build.py build      # 从 assets + vendor 生成 custom
-python scripts/build.py check      # CI 门禁：漂移、frontmatter、字节预算、残留、校验和
+python scripts/build.py check      # CI 门禁：skill 树、frontmatter、字节预算、残留、校验和
 python scripts/build.py manifest   # 重新生成 bin/SHA256SUMS
 python -m unittest discover -s tests
 ```
 
 规则：
 
-- 只改 `assets/` 和 `vendor/skills/`，不要手改 `custom/`。
-- 新增 skill：在 `assets/` 放正文，在 `scripts/build.py` 的 `GENERATED` 注册，再更新 `opencode-mind` 路由表。
+- 直接改 `skills/<name>/SKILL.md`；人设改 `assets/persona-rules-compact.md`。
+- 新增 skill：建 `skills/<name>/SKILL.md`，再更新 `opencode-mind` 的路由表。
 - 人设规则块上限 862 字节；超了先下沉细则，不要硬删。
 - 版本号同时存在于 `VERSION`、`scripts/inject_persona.py` 的 `RULES_VERSION` 和注入块标记；改版本时一起改。
 
@@ -125,4 +123,4 @@ python -m unittest discover -s tests
 
 ## 许可
 
-本仓库自身为 MIT，见 `LICENSE`。`source/opencode/` 与 `vendor/skills/` 来自 OpenCode，同为 MIT，来源见 `NOTICE`。
+本仓库自身为 MIT，见 `LICENSE`。`source/opencode/` 与 `skills/` 中的第三方 skill 来自 OpenCode，同为 MIT，来源见 `NOTICE`。

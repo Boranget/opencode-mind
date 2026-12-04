@@ -215,13 +215,14 @@ class InjectPersonaTest(unittest.TestCase):
             ip.cmd_verify(argparse.Namespace(db=self.db, skills_root=None))
         self.assertIn(ip.RULES_VERSION, buf.getvalue())
 
-    def test_verify_skill_hash(self):
+    def test_verify_skills_checks_frontmatter(self):
         skills = self.root / "skills"
         for name in ("opencode-mind", "shell-execution", "engineering-method", "code-review"):
             d = skills / name
             d.mkdir(parents=True)
-            (d / "SKILL.md").write_bytes(
-                (SCRIPTS.parent / "assets" / f"{name}.md").read_bytes()
+            (d / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: test\n---\n\n# {name}\n",
+                encoding="utf-8",
             )
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):

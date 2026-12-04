@@ -9,9 +9,11 @@ corresponding files; the MIT license in `LICENSE` applies to the rest.
 - Upstream: OpenCode v2.3.0 (`packages/tool-mcp` and 10 workspace dependencies).
 - License: MIT. See `source/opencode/LICENSE`.
 
-## Vendored skills
+## Third-party skills
 
-`vendor/skills/` contains skills copied from the OpenCode repository:
+The following directories under `skills/` are copied from the OpenCode
+repository. The four own skills (`opencode-mind`, `shell-execution`,
+`engineering-method`, `code-review`) are original to this project.
 
 | Skill | Origin | License |
 | --- | --- | --- |
@@ -27,8 +29,6 @@ corresponding files; the MIT license in `LICENSE` applies to the rest.
 | sample-skill | OpenCode skills | MIT |
 | tui-tests | OpenCode skills | MIT |
 | unit-tests | OpenCode skills | MIT |
-
-`custom/` is generated from `assets/` and `vendor/skills/`; do not edit it by hand.
 
 ## Trademarks
 

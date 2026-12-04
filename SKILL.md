@@ -54,23 +54,22 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 `--db` 缺省时自动扫 `%APPDATA%\Tencent\Marvis\User\*\database\data.db`；命中多个时取最新的一个并给出警告，其余需逐个 `--db` 处理。
 
-构建与部署：`python scripts/build.py build` 从 `assets/` + `vendor/skills/` 生成 `custom/`；`check` 校验漂移、frontmatter、字节预算、残留与二进制校验和；`manifest` 重写 `bin/SHA256SUMS`；`install <skills_root>` 只复制运行所需文件，不带 `bin/`、`source/`、`backups/`。
+仓库校验：`python scripts/build.py check` 校验 skill 树、frontmatter、字节预算、残留与二进制校验和；`manifest` 重写 `bin/SHA256SUMS`。`skills/` 直接就是 skill 源，没有生成步骤。
 
 **幂等**：规则块被 `<!-- marvis-persona-inject:begin -->` / `end -->` 包裹，重复 `apply` 是原地替换，不会叠加。历史遗留的“无标记手工插入段落”会被 `strip_legacy()` 按 `⚙️ 编程任务硬规则` → `✏️ 人设调整` 锚点自动清掉后再插。
 
-## 四、assets 里有什么
+## 四、skills 与 assets
 
-| 文件 | 用途 |
+| 位置 | 用途 |
 | --- | --- |
-| `persona-rules-compact.md` | **默认注入内容**，正文约 780 字节，加版本标记后约 800 字节。五条硬规则指针 + 冲突裁决条款，与路径/命令/语法相关的具体规则都已下沉到 skill |
-| `opencode-mind.md` | `opencode-mind` skill 的正文本体，落到 `skills/custom/opencode-mind/SKILL.md` 使用 |
-| `shell-execution.md` | `shell-execution` skill 的正文本体，落到 `skills/custom/shell-execution/SKILL.md` 使用 |
-| `engineering-method.md` | `engineering-method` skill 的正文本体（计划、调试、重构、验证、Git、汇报、任务书） |
-| `code-review.md` | `code-review` skill 的正文本体（评审清单、严重度、结论模板、任务书） |
+| `skills/opencode-mind/SKILL.md` | 编码任务默认入口与路由表 |
+| `skills/shell-execution/SKILL.md` | shell 前置约束、A/B 路线、语法坑、命令模板 |
+| `skills/engineering-method/SKILL.md` | 计划、调试、重构、验证、Git、汇报、任务书 |
+| `skills/code-review/SKILL.md` | 评审清单、严重度、结论模板、任务书 |
+| `skills/<vendor>/SKILL.md` | 从 OpenCode 复制来的第三方 skill，来源见 `NOTICE` |
+| `assets/persona-rules-compact.md` | **默认注入内容**，正文约 780 字节，加版本标记后约 800 字节。五条硬规则指针 + 冲突裁决条款 |
 
-四个 skill 正文都保留了 YAML frontmatter，复制过去即可直接当 `SKILL.md` 用，不需要改格式。
-
-`custom/` 整体是生成物：四个本技能 skill 来自 `assets/`，其余第三方 skill 来自 `vendor/skills/`。**不要手改 `custom/` 下任何文件**。改完 `assets/` 或 `vendor/skills/` 跑 `build`，CI 跑 `check` 拦截漂移。
+`skills/` 是行为基线 skill 树：每个 `<name>/SKILL.md` 就是 Marvis 读取的文件，改哪份就是哪份，没有“源 → 生成”这一层。根 `SKILL.md` 是 injector 自身这个 skill；`assets/` 只放人设正文，因为它不是 skill。
 
 **压缩原则**（只对人设有效）：人设里只留能落到“该调哪个工具/哪个 skill”的句子。归因叙事、架构对照、实测复盘全部下沉到 skill 正文——skill 只在用到时消耗上下文，解释成本可以接受；人设是首轮必付，一句废话收一轮税。
 
@@ -112,16 +111,15 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 ## 六、skill 必须真的落盘
 
-注入人设只是“写了门禁”，门禁能不能过取决于目标机 `skills\custom` 下真有对应目录。只注入不部署，`use_skill` 会报找不到 skill，硬规则变成空指。
+注入人设只是“写了门禁”，门禁能不能过取决于目标机 skills 目录下真有对应目录。只注入不同步，`use_skill` 会报找不到 skill，硬规则变成空指。
 
-部署步骤（推荐用脚本，避免手抄漂移）：
+同步步骤（目标目录由你的同步流程决定，下面是默认落点）：
 
-1. `python scripts/build.py install "%APPDATA%\Tencent\Marvis\User\<openid>\skills\custom"`
-   脚本会写入 `marvis-persona-inject` 本体、四个本技能 skill、vendor 第三方 skill 与注入脚本，不复制 `bin/`、`source/`、`backups/`。
-2. 手工部署时：`assets/opencode-mind.md`、`assets/shell-execution.md`、`assets/engineering-method.md`、`assets/code-review.md` 分别落到 `...\skills\custom\<name>\SKILL.md`。
+1. 把 `skills/opencode-mind/SKILL.md`、`skills/shell-execution/SKILL.md` 同步到 `...\skills\<name>\SKILL.md`；需要工程方法/评审时再同步 `engineering-method`、`code-review`。
+2. 第三方 skill 按需同步，不必全带。
 3. 调 `refresh_skill_market` 让技能索引重扫，不重启也生效。
 
-验证：`search_skill` 能搜到四个名称，`use_skill` 能正常加载出正文。`opencode-mind` / `shell-execution` 是门禁 skill，缺任何一个对应硬规则就是死的；`engineering-method` / `code-review` 是路由目标，缺了对应场景会退回无指导状态。也可以用 `python scripts/inject_persona.py verify --skills-root <skills\custom>` 逐字节核对落盘内容。
+验证：`search_skill` 能搜到四个名称，`use_skill` 能正常加载出正文。`opencode-mind` / `shell-execution` 是门禁 skill，缺任何一个对应硬规则就是死的；`engineering-method` / `code-review` 是路由目标，缺了对应场景会退回无指导状态。也可以用 `python scripts/inject_persona.py verify --skills-root <skills 目录>` 检查落盘存在性与 frontmatter。
 
 ## 七、验证：用行为探针，不要问它“你的规则是什么”
 
@@ -144,7 +142,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 - **修改前后都备份**：`restore` 依赖 JSON 备份；`backup` 子命令生成的文件按时间戳命名。
 - **人设卡会变长**：`description` 涨到 850 字节以上，界面人设卡正文开始像技术文档。既然细则已下沉，这个代价比旧版小得多；实在在意就把展示文案压缩到裁决条款与五条门禁之内。
 - **加了门禁就必须真的加载**。门禁写成“必须 `use_skill`”却没有对应 skill 目录，比不写更坏——执行者会以为自己被约束住了，实际上什么都没发生。
-- **跨机器复用**：在目标机克隆/复制本仓库，跑 `python scripts/build.py install <...\skills\custom>`，再 `refresh_skill_market` 注册并跑 `apply`。若手工复制，只带 `SKILL.md`、`assets/`、`scripts/`，不要把 `bin/`、`source/`、`backups/` 拖进 skills 目录。若还要 MCP 能力，按第五节把 `bin\opencode-tools-mcp.exe` 挪到稳定路径并注册——**不要直接在 skills 目录里引用它**。
+- **跨机器复用**：在目标机克隆/复制本仓库，把 `skills/` 同步到目标机 skills 目录，再 `refresh_skill_market` 注册并跑 `apply`。不要把 `bin/`、`source/`、`backups/` 拖进 skills 目录。若还要 MCP 能力，按第五节把 `bin\opencode-tools-mcp.exe` 挪到稳定路径并注册——**不要直接在 skills 目录里引用它**。
 - **exe 别留在技能目录里跑**：技能目录会被市场重装/升级清空，把 exe 复制出去再注册；留在原地只作为分发源。
 
 ## 九、随包携带的源码（二次开发）

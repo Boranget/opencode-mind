@@ -9,25 +9,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `engineering-method` skill: planning, debugging, refactoring, verification, Git discipline, reporting, task-book template.
 - `code-review` skill: review checklist, severity levels, evidence format, conclusion and task-book templates.
-- `scripts/build.py` single-source build with `build` / `check` / `install`.
-- `tests/` with 26 unittest cases for injection and build consistency.
+- `skills/` as the behavior-baseline skill tree (16 skills), consumed directly by Marvis; the root `SKILL.md` is the injector skill.
+- `scripts/build.py check` / `manifest` for structure, frontmatter, budget and binary integrity.
+- `tests/` with 28 unittest cases for injection and repository consistency.
 - CI workflow (`.github/workflows/ci.yml`).
-- `vendor/skills/` as the source of truth for third-party skills.
 - `bin/SHA256SUMS` and `build.py manifest` for binary integrity.
 - Version marker `<!-- rules:vX.Y.Z -->` in the injected persona block.
 - README, LICENSE, NOTICE, CHANGELOG.
 
 ### Changed
 
-- `assets/` is now the only hand-written source; `custom/` is generated.
+- `skills/<name>/SKILL.md` is now the only source for each skill; there is no source-to-generated copy.
+- `assets/` now holds only `persona-rules-compact.md`, which is not a skill.
 - Persona gate ④ points to `shell-execution` instead of duplicating syntax bans.
 - Persona gate ⑤ clarifies that coding-task processes, ports and builds stay in `shell-execution`.
 - `opencode-mind` no longer duplicates shell syntax rules; it points to `shell-execution`.
 - `pwsh` installation now requires explicit consent, official GitHub Releases, hash + Authenticode verification, and falls back to route B on any failure.
+- `verify --skills-root` checks that each skill exists and has a valid `name` / `description`, instead of byte-comparing against `assets/`.
 
 ### Removed
 
-- `custom/marvis-persona-inject/` duplicated package snapshot.
+- `custom/` generated tree and the duplicated `custom/marvis-persona-inject/` snapshot.
+- `vendor/skills/`; third-party skills now live directly under `skills/`.
+- `assets/` copies of the four skill bodies.
+- `build.py build` and `build.py install`; the repository is the skill source.
 - Personal persona backups from the repository.
 - Duplicate `opencode-tools-mcp.exe.zip` copy.
 - `always_on: true` dead field from skill frontmatter.
@@ -37,9 +42,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `inject_persona.py` no longer deletes trailing content when the legacy tail anchor is missing.
 - Half or duplicate marker blocks are rejected instead of silently appended.
 - `restore` validates `description` and source DB.
-- `build.py` catches generated and vendor drift in CI.
-- `build.py check` validates root `SKILL.md` frontmatter, the composed persona byte budget, and `bin/SHA256SUMS`.
-- `build.py install` warns before deleting extra files in managed skill directories.
+- `build.py check` rejects missing `SKILL.md`, frontmatter key drift, `name` / directory mismatch, over-budget persona blocks and checksum mismatches.
 
 ## [0.1.0] - 2026-12-04
 

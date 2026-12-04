@@ -176,23 +176,31 @@ def cmd_list(args):
 
 
 def _check_skills(skills_root):
-    """检查四个 skill 是否落盘，并与 assets 逐字节比对。"""
+    """检查四个 skill 是否落盘，且 SKILL.md 的 name/description 合法。"""
     root = os.path.abspath(skills_root)
-    assets = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
     ok = True
     for name in ("opencode-mind", "shell-execution", "engineering-method", "code-review"):
         target = os.path.join(root, name, "SKILL.md")
-        src = os.path.join(assets, f"{name}.md")
         if not os.path.exists(target):
             print(f"[FAIL] 缺少 {target}")
             ok = False
             continue
-        with open(target, "rb") as f:
-            got = f.read()
-        with open(src, "rb") as f:
-            want = f.read()
-        if got != want:
-            print(f"[FAIL] {target} 与 assets/{name}.md 不一致")
+        with open(target, encoding="utf-8") as f:
+            head = f.read(2048)
+        lines = head.splitlines()
+        if not lines or lines[0].strip() != "---":
+            print(f"[FAIL] {target} 缺少 frontmatter")
+            ok = False
+            continue
+        meta = {}
+        for line in lines[1:]:
+            if line.strip() == "---":
+                break
+            if ":" in line and not line.lstrip().startswith("#"):
+                key, value = line.split(":", 1)
+                meta[key.strip()] = value.strip()
+        if meta.get("name") != name or not meta.get("description"):
+            print(f"[FAIL] {target} 的 name/description 不合法")
             ok = False
         else:
             print(f"[OK] {target}")
@@ -324,7 +332,7 @@ def main():
         if name == "backup":
             sp.add_argument("--out", help="备份输出目录")
         if name == "verify":
-            sp.add_argument("--skills-root", help="同时检查四个 skill 是否落盘并与 assets 一致")
+            sp.add_argument("--skills-root", help="同时检查四个 skill 是否落盘且 frontmatter 合法")
         if name == "apply":
             sp.add_argument("--rules", help="规则文件，缺省 assets/persona-rules-compact.md")
             sp.add_argument("--nickname", help="同时改称呼")

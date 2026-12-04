@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""build.py 的单源一致性测试。"""
+"""skill 仓库结构与单源一致性测试。"""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,16 +10,42 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import build  # noqa: E402
+import inject_persona as ip  # noqa: E402
 
 
 class BuildTest(unittest.TestCase):
     def test_check_passes(self):
         self.assertEqual(build.check(), [])
 
-    def test_generated_skills_have_only_name_and_description(self):
-        for src in build.GENERATED:
-            keys = build._frontmatter_keys(src.read_text(encoding="utf-8"))
-            self.assertEqual(set(keys), {"name", "description"}, src.name)
+    def test_own_skills_present(self):
+        for name in build.OWN_SKILLS:
+            self.assertTrue((build.SKILLS / name / "SKILL.md").exists(), name)
+
+    def test_every_skill_has_valid_frontmatter(self):
+        for skill_dir in build.skill_dirs():
+            meta = build._frontmatter(
+                (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+            )
+            self.assertEqual(set(meta), {"name", "description"}, skill_dir.name)
+            self.assertEqual(meta["name"], skill_dir.name)
+            self.assertTrue(meta["description"])
+
+    def test_missing_skill_md_is_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill_dir = Path(tmp) / "broken"
+            skill_dir.mkdir()
+            self.assertTrue(any("缺少 SKILL.md" in e for e in build._check_skill(skill_dir)))
+
+    def test_name_mismatch_is_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill_dir = Path(tmp) / "broken"
+            skill_dir.mkdir()
+            (skill_dir / "SKILL.md").write_text(
+                "---\nname: other\ndescription: x\n---\n", encoding="utf-8"
+            )
+            self.assertTrue(
+                any("不一致" in e for e in build._check_skill(skill_dir))
+            )
 
     def test_persona_within_budget(self):
         # 预算按实际注入块算（版本标记 + 正文），不是裸文件
@@ -28,8 +55,6 @@ class BuildTest(unittest.TestCase):
         self.assertRegex(build._version(), r"^\d+\.\d+\.\d+$")
 
     def test_persona_block_uses_inject_marker(self):
-        import inject_persona as ip
-
         self.assertTrue(build._persona_block().startswith(ip.VERSION_MARKER.encode()))
 
     def test_bin_checksum_matches_manifest(self):
@@ -37,13 +62,6 @@ class BuildTest(unittest.TestCase):
             self.skipTest("binary zip not present")
         expected = build.SHA256SUMS.read_text(encoding="utf-8").split()[0].lower()
         self.assertEqual(expected, build._sha256(build.BIN_ZIP))
-
-    def test_vendor_skills_are_mirrored(self):
-        self.assertTrue(build.VENDOR.exists())
-        for src_dir in build.vendor_dirs():
-            self.assertEqual(
-                build._tree_diff(src_dir, build.CUSTOM / src_dir.name), [], src_dir.name
-            )
 
 
 if __name__ == "__main__":
