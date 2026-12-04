@@ -1,10 +1,10 @@
 ---
 name: shell-execution
-description: shell_executor 的前置硬约束与慢命令执行规范（Windows PowerShell 5.1）。凡要通过 shell_executor 跑任何命令，必须先加载本技能。覆盖：语法坑（if/foreach 塞参数位整段不执行、禁 && || 与 2>&1 管道、Get-Content 必带 -Encoding UTF8 否则中文吞行且行数变少）、文本优先走 opencode-tools MCP、后台启动+轮询+两级终止、日志截断、归因三分离。
+description: shell_executor 的前置硬约束与慢命令执行规范（Windows PowerShell 5.1 / PowerShell 7+）。凡要通过 shell_executor 跑任何命令，必须先加载本技能。覆盖：环境检测与 A/B 路线选择、语法坑（if/foreach 塞参数位整段不执行、禁 && || 与 2>&1 管道、Get-Content 必带 -Encoding UTF8 否则中文吞行且行数变少）、文本优先走 opencode-tools MCP、后台启动+轮询+两级终止、日志截断、归因三分离。
 always_on: true
 ---
 
-# Shell Execution (Windows / PowerShell 5.1)
+# Shell Execution (Windows / PowerShell)
 
 ## 0. 门禁：先加载，再动 shell
 
@@ -20,6 +20,70 @@ always_on: true
 | 跑构建测试、装依赖、起进程、删文件、查进程端口 | shell | — |
 
 文本类工作没有一条需要 shell。跑到 shell 上读文件，已经错了。
+
+### 0.5 宿主能力边界与环境检测
+
+本机可能同时存在 PowerShell 5.1（宿主）与 PowerShell 7+（pwsh），**不要假设 pwsh 可用**。每次会话开始时按以下流程判断路线：
+
+```powershell
+$hasPwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+if ($hasPwsh) { 'A路线可用' } else { 'B路线' }
+```
+
+- **A 路线（pwsh 可用）**：编写 `.ps1` 脚本 → 以 `pwsh -NoProfile -NonInteractive -File <绝对路径>` 运行。此路线下规则放宽：`&&` `/||` `/? :` 均为合法语法糖，可直接使用；输出编码默认 utf-8，不再需要手动指定编码参数。
+- **B 路线（pwsh 不可用）**：沿用 cmd /c 包装层，遵守下方全部禁令条款。
+
+#### 为什么不能直接写 `cmd /c "cd ... & pwsh.exe -File ..." `
+外层仍由 PS 5.1 解析，引号嵌套反复出错；唯一可用姿势是把脚本落盘到会话 temp 目录的绝对路径后由 pwsh 直接读取。
+
+### 0.6 pwsh 缺失时自动安装
+
+检测到 `$hasPwsh` 为空且任务强依赖 pwsh（需要 `&&`、utf-8 默认编码、`$LASTEXITCODE` 精确回传）时，**自动执行安装，不要停下来问用户**。唯一的人工节点是 UAC 弹窗，装完即继续原任务。
+
+**硬约束（实测总结，踩过即错）：**
+
+| 事项 | 结论 |
+| --- | --- |
+| 安装包类型 | **必须 MSI**。`winget install --id Microsoft.PowerShell` 走 MSIX，实测卡在「正在启动程序包安装」不动，CPU 1.3% 空转，无 UAC、无 alias、无落地文件 |
+| 版本选择 | `releases/latest` 取到 v7.7.0 **已不含 .msi**（全 MSIX/zip），必须回退到 **v7.6.6** |
+| 下载通道 | 必须走 gh-proxy 类前缀，直连 GitHub Releases 在国内极慢或超时 |
+| 提权方式 | `Start-Process msiexec -Verb RunAs`，UAC 只能由用户点确认，无法绕过 |
+| 下载时长 | 约 112 MB，属慢命令，按 §3 后台化 + 轮询 |
+
+**标准流程（四步，退出码逐关校验）：**
+
+```powershell
+$t   = '<会话 temp 绝对路径>'
+$msi = Join-Path $t 'ps7.msi'
+$url = 'https://gh-proxy.com/https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.msi'
+
+# 1. 后台下载（慢命令，见 §3 S1）
+cmd /c "curl.exe -L -s -S --retry 3 --connect-timeout 20 -o ""$msi"" ""$url"" > ""$t\ps7msi.log"" 2>&1 & echo !ERRORLEVEL! > ""$t\ps7msi.code"""
+
+# 2. 哈希校验：先取官方 hashes.sha256，比对 win-x64.msi 那一行
+cmd /c "curl.exe -L -s -S --max-time 30 -o ""$t\hashes.sha256"" ""https://gh-proxy.com/https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/hashes.sha256"" 2>&1"
+(Get-FileHash -Algorithm SHA256 -Path $msi).Hash   # 必须与 hashes.sha256 中该行一致，不一致立即终止
+
+# 3. 静默安装（RunAs 触发 UAC，逻辑写进 .ps1 再执行，别拼在命令行里）
+$c = @(
+  'Start-Process -FilePath ''msiexec.exe'' -ArgumentList @(''/i'',(''"'' + $msi + ''"''),''/qn'',''/norestart'',''ADD_PATH=1'') -Verb RunAs -PassThru'
+)
+# 4. 验证
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -NonInteractive -Command '$PSVersionTable.PSVersion.ToString()'
+```
+
+**校验通过的判据（四项全中才算装好，缺一项不许报成功）：**
+
+1. `C:\Program Files\PowerShell\7\pwsh.exe` 存在
+2. 该 exe 自报版本等于目标版本，`PSEdition` 为 `Core`
+3. 卸载注册项出现 `PowerShell 7-x64`
+4. `[Environment]::GetEnvironmentVariable('PATH','Machine')` 含 `C:\Program Files\PowerShell\7\`
+
+**已知残留问题（装完必须交代）：**
+
+- 机器级 PATH 已更新，但**当前进程看不到**（环境块是启动快照），`where pwsh` 在本会话仍可能失败；新开终端才生效。判断可用性一律直调绝对路径，别信 `where`。
+- `shell_executor` 宿主**不会自动切换**到 pwsh，仍是 powershell.exe 5.1。装 pwsh 的意义只是「可以 `pwsh -File` 跑脚本」，不是「宿主变强了」。
+- 安装失败（下载 404、哈希不符、UAC 被拒）一律**回退 B 路线**继续原任务，不许反复重试安装。
 
 ## 1. 语法硬坑（实测，违反即整段作废）
 
