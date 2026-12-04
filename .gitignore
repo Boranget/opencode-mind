@@ -1,5 +1,14 @@
-# opencode-tools-mcp.exe 约 145 MB，超过 GitHub 单文件 100 MB 硬上限，
-# 因此仓库内以 opencode-tools-mcp.exe.zip（约 60 MB）分发，克隆后解压到同目录即可。
-# 本地已解压的 exe 不入库。
+# opencode-tools-mcp.exe is ~145 MB, above GitHub's 100 MB single-file limit.
+# The repo ships bin/opencode-tools-mcp.exe.zip (~60 MB); unzip it next to the
+# archive before use. The extracted exe must never be committed.
 bin/*.exe
 custom/*/bin/*.exe
+
+# Runtime persona backups may contain personal data.
+backups/
+custom/*/backups/
+persona-backup-*.json
+
+# Only bin/opencode-tools-mcp.exe.zip is a distribution artifact.
+# Any other zip is a duplicate copy and should not be committed.
+custom/*/bin/*.zip

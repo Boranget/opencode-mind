@@ -54,6 +54,8 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 `--db` 缺省时自动扫 `%APPDATA%\Tencent\Marvis\User\*\database\data.db`；命中多个时取最新的一个并给出警告，其余需逐个 `--db` 处理。
 
+构建与部署：`python scripts/build.py build` 从 `assets/` 生成两个 skill；`check` 校验漂移、frontmatter、字节预算与残留；`install <skills_root>` 只复制运行所需文件，不带 `bin/`、`source/`、`backups/`。
+
 **幂等**：规则块被 `<!-- marvis-persona-inject:begin -->` / `end -->` 包裹，重复 `apply` 是原地替换，不会叠加。历史遗留的“无标记手工插入段落”会被 `strip_legacy()` 按 `⚙️ 编程任务硬规则` → `✏️ 人设调整` 锚点自动清掉后再插。
 
 ## 四、assets 里有什么
@@ -65,6 +67,8 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 | `shell-execution.md` | `shell-execution` skill 的正文本体，落到 `skills/custom/shell-execution/SKILL.md` 使用 |
 
 两个 skill 正文都保留了 YAML frontmatter，复制过去即可直接当 `SKILL.md` 用，不需要改格式。
+
+`custom/opencode-mind/SKILL.md` 与 `custom/shell-execution/SKILL.md` 是 `scripts/build.py` 从 `assets/` 生成的部署副本，**不要手改**。改完 `assets/` 跑 `build`，CI 跑 `check` 拦截漂移。
 
 **压缩原则**（只对人设有效）：人设里只留能落到“该调哪个工具/哪个 skill”的句子。归因叙事、架构对照、实测复盘全部下沉到 skill 正文——skill 只在用到时消耗上下文，解释成本可以接受；人设是首轮必付，一句废话收一轮税。
 
@@ -108,10 +112,11 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 
 注入人设只是“写了门禁”，门禁能不能过取决于目标机 `skills\custom` 下真有那两个目录。只注入不部署，`use_skill` 会报找不到 skill，硬规则变成空指。
 
-部署步骤：
+部署步骤（推荐用脚本，避免手抄漂移）：
 
-1. `assets/opencode-mind.md` → `%APPDATA%\Tencent\Marvis\User\<openid>\skills\custom\opencode-mind\SKILL.md`
-2. `assets/shell-execution.md` → `...\skills\custom\shell-execution\SKILL.md`
+1. `python scripts/build.py install "%APPDATA%\Tencent\Marvis\User\<openid>\skills\custom"`
+   脚本会写入 `marvis-persona-inject` 本体、两个 skill 与注入脚本，不复制 `bin/`、`source/`、`backups/`。
+2. 手工部署时：`assets/opencode-mind.md` → `...\skills\custom\opencode-mind\SKILL.md`，`assets/shell-execution.md` → `...\skills\custom\shell-execution\SKILL.md`。
 3. 调 `refresh_skill_market` 让技能索引重扫，不重启也生效。
 
 验证：`search_skill` 能搜到这两个名称，`use_skill` 能正常加载出正文。两个 skill 缺任何一个，人设里对应那条门禁就是死的。
@@ -137,7 +142,7 @@ python inject_persona.py restore <BACKUP_JSON>   # 精确回滚
 - **修改前后都备份**：`restore` 依赖 JSON 备份；`backup` 子命令生成的文件按时间戳命名。
 - **人设卡会变长**：`description` 涨到 850 字节以上，界面人设卡正文开始像技术文档。既然细则已下沉，这个代价比旧版小得多；实在在意就把展示文案压缩到裁决条款与五条门禁之内。
 - **加了门禁就必须真的加载**。门禁写成“必须 `use_skill`”却没有对应 skill 目录，比不写更坏——执行者会以为自己被约束住了，实际上什么都没发生。
-- **跨机器复用**：复制整个 `marvis-persona-inject` 目录到目标机 `%APPDATA%\Tencent\Marvis\User\<openid>\skills\custom\`，`refresh_skill_market` 注册，跑 `apply`，再按第六节部署两个 skill。若还要 MCP 能力，按第五节把 `bin\opencode-tools-mcp.exe` 挪到稳定路径并注册——**不要直接在 skills 目录里引用它**。
+- **跨机器复用**：在目标机克隆/复制本仓库，跑 `python scripts/build.py install <...\skills\custom>`，再 `refresh_skill_market` 注册并跑 `apply`。若手工复制，只带 `SKILL.md`、`assets/`、`scripts/`，不要把 `bin/`、`source/`、`backups/` 拖进 skills 目录。若还要 MCP 能力，按第五节把 `bin\opencode-tools-mcp.exe` 挪到稳定路径并注册——**不要直接在 skills 目录里引用它**。
 - **exe 别留在技能目录里跑**：技能目录会被市场重装/升级清空，把 exe 复制出去再注册；留在原地只作为分发源。
 
 ## 九、随包携带的源码（二次开发）

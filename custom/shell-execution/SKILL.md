@@ -1,7 +1,6 @@
 ---
 name: shell-execution
 description: shell_executor 的前置硬约束与慢命令执行规范（Windows PowerShell 5.1 / PowerShell 7+）。凡要通过 shell_executor 跑任何命令，必须先加载本技能。覆盖：环境检测与 A/B 路线选择、语法坑（if/foreach 塞参数位整段不执行、禁 && || 与 2>&1 管道、Get-Content 必带 -Encoding UTF8 否则中文吞行且行数变少）、**交互式命令去交互化（本宿主无 TTY、stdin 是空管道会阻塞）**、文本优先走 opencode-tools MCP、后台启动+轮询+两级终止、日志截断、归因三分离。
-always_on: true
 ---
 
 # Shell Execution (Windows / PowerShell)

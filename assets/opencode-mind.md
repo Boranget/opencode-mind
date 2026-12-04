@@ -1,7 +1,6 @@
 ---
 name: opencode-mind
 description: 编程任务的默认行为准则与 OpenCode 能力路由入口。凡涉及写代码、读仓库、改文件、搜索代码、调试构建、设计 agent 或提示词、评审实现、跑测试的任务，都先按本 skill 的准则执行；需要 OpenCode 的原文、配置、工程约定或测试规范时，按下方路由表加载对应子 skill，不要凭记忆编造。
-always_on: true
 ---
 
 # OpenCode 编程心智
@@ -15,9 +14,9 @@ always_on: true
 3. **专用工具优先于 shell，也优先于宿主原生同名工具**。能用 read/grep/glob 完成的事不要用 `cat`、`find`、`sed`；同理不要用 `read_text` / `write_file` / `edit_file` 顶替 MCP 的 read/write/edit。shell 只用于工具做不到的事（跑测试、起进程、删除文件）。
 4. **独立操作并行发起**。互不依赖的检索与读取一次性批量发出，不要串行试探。
 5. **探索与写入分离**。只做调研时保持只读，不生成临时文件、报告、备份；确需落盘时写入会话的 temp 目录，不污染仓库与用户目录。落盘路径一律给**绝对路径**：需要自己组织内容的临时文件用 MCP `write`，不要用 shell 重定向（`>` / `Set-Content` / `Tee-Object`）；更不要写 `$env:TEMP`——它在 shell_executor 各次调用间不保证同一个目录，实测出现过写完再读报“路径不存在”，一次成功的写入换来一次必然失败的读取。
-6. **输出卫生与命令执行**（Windows 本机 shell 是 PowerShell 5.1，以下各条都是实测踩过的坑）：
+6. **输出卫生与命令执行**（宿主可能是 PowerShell 5.1 或 7+；先按 `shell-execution` 的宿主检测确定 A/B 路线，以下各条是 B 路线实测踩过的坑）：
    - 不要用 `echo "===="`、`printf '---'` 之类分隔符拼接命令输出，噪声会污染对话。
-   - **禁用 `&&` / `||`**：PS 5.1 不支持，且是**解析期语法错误**——整段脚本一句都不执行，不是只跳过那一行。串联用 `;`，条件分支用 `if`，或整条交给 `cmd /c`。
+   - **B 路线禁用 `&&` / `||`**：PS 5.1 不支持，且是**解析期语法错误**——整段脚本一句都不执行，不是只跳过那一行。串联用 `;`，条件分支用 `if`，或整条交给 `cmd /c`；A 路线（pwsh）可直接使用。
    - **禁用 `2>&1 | Out-String`、`2>&1 | Select-Object`**：把原生程序 stderr 接进 PowerShell 管道，会把进度记录序列化成 `#< CLIXML <Objs Version="1.1.0.1" ...>` 大段垃圾，真实输出被淹没。
    - **不要在 PowerShell 里直调原生程序**（`bun`、`node` 这类）。本机 `bun` 装了 `bun.ps1` 包装脚本，而 PS 的解析优先级是 ExternalScript 高于 Application，直调会先经一层子 pwsh 转发：实测 `bun test` 直调后**连紧随其后的 `echo` 标记都被吞掉**，失败场景还会叠 CLIXML。走 `cmd /c` 才落到 `bun.cmd`，不经过包装层。
    - **跑命令的标准动作**：`cmd /c "cd /d <工作目录> & prog args > <temp 绝对路径>\x.log 2>&1"` → 紧接着记 `$LASTEXITCODE` → 用 MCP `read` 读该日志。重定向目标用会话 temp 的绝对路径，不用 `$env:TEMP`。
