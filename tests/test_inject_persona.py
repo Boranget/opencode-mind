@@ -167,6 +167,17 @@ class InjectPersonaTest(unittest.TestCase):
         ip.cmd_apply(self.apply_args(force=True))
         self.assertIn("规", self.desc())
 
+    # ---------- backup ----------
+
+    def test_write_backup_creates_timestamped_file(self):
+        out = self.root / "backups"
+        fp = ip.write_backup(self.db, {"description": "原始人设"}, str(out))
+        name = Path(fp).name
+        self.assertRegex(name, r"^persona-backup-\d{8}-\d{6}\d{3}\.json$")
+        payload = json.loads(Path(fp).read_text(encoding="utf-8"))
+        self.assertEqual(payload["description"], "原始人设")
+        self.assertTrue(payload["_source_db"].endswith("data.db"))
+
     # ---------- restore ----------
 
     def test_restore_valid(self):

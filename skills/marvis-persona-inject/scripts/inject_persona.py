@@ -25,6 +25,7 @@ import re
 import sqlite3
 import sys
 import time
+from datetime import datetime
 
 BEGIN = "<!-- marvis-persona-inject:begin -->"
 END = "<!-- marvis-persona-inject:end -->"
@@ -237,7 +238,9 @@ def write_backup(db, p, out_dir=None):
     """写 JSON 备份，并记录来源 DB 以便 restore 校验。"""
     out_dir = out_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backups")
     os.makedirs(out_dir, exist_ok=True)
-    fp = os.path.join(out_dir, "persona-backup-" + time.strftime("%Y%m%d-%H%M%S%f")[:-3] + ".json")
+    # strftime 不支持 %f（毫秒），只有 datetime.strftime 支持
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S%f")[:-3]
+    fp = os.path.join(out_dir, "persona-backup-" + stamp + ".json")
     payload = dict(p)
     payload["_source_db"] = os.path.abspath(db)
     with open(fp, "w", encoding="utf-8") as f:
