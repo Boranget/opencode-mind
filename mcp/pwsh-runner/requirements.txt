@@ -1,0 +1,2 @@
+# pwsh-runner 运行时依赖（官方 MCP Python SDK，stdio 传输）
+mcp>=1.2,<2

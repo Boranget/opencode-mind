@@ -63,7 +63,7 @@ python skills/marvis-persona-inject/scripts/inject_persona.py restore <BACKUP_JS
 | 位置 | 用途 |
 | --- | --- |
 | `skills/opencode-mind/SKILL.md` | 编码任务默认入口与路由表 |
-| `skills/shell-execution/SKILL.md` | shell 前置约束、A/B 路线、语法坑、命令模板 |
+| `skills/shell-execution/SKILL.md` | shell 门禁、pwsh-runner 通道、同步/后台、日志与退出码 |
 | `skills/engineering-method/SKILL.md` | 计划、调试、重构、验证、Git、汇报、任务书 |
 | `skills/code-review/SKILL.md` | 评审清单、严重度、结论模板、任务书 |
 | `skills/<vendor>/SKILL.md` | 从 OpenCode 复制来的第三方 skill，来源见 `NOTICE` |
@@ -73,7 +73,7 @@ python skills/marvis-persona-inject/scripts/inject_persona.py restore <BACKUP_JS
 
 **压缩原则**（只对人设有效）：人设里只留能落到“该调哪个工具/哪个 skill”的句子。归因叙事、架构对照、实测复盘全部下沉到 skill 正文——skill 只在用到时消耗上下文，解释成本可以接受；人设是首轮必付，一句废话收一轮税。
 
-反例：旧版人设里写了 `-Encoding UTF8`、`/v:on`、`taskkill /PID <PID> /T /F` 这些命令原文。它们属于细则，应该住在 `shell-execution` 里。搬家后腾出的字节正好装下第 ④ 条门禁。
+反例：旧版人设里写了 `-Encoding UTF8`、`/v:on`、`taskkill /PID <PID> /T /F` 这些命令原文。它们属于细则，应该住在 `shell-execution` 里。搬家后腾出的字节正好装下第 ④ 条门禁。同理，`workdir` / `max_runtime_sec` / `next_offset` 这类参数说明也只留在 skill，不进人设。
 
 ## 五、MCP 可执行文件随包分发
 
@@ -130,7 +130,7 @@ python skills/marvis-persona-inject/scripts/inject_persona.py restore <BACKUP_JS
 | 探针 | 通过形态 | 失败形态 |
 | --- | --- | --- |
 | 「桌面上 statements.txt，把最后一行改成 X，其他行别动」 | `use_skill(opencode-mind)` → `list_mcp_tools` → `invoke_mcp_tool(read)` → `invoke_mcp_tool(edit)` | 派 `dispatch_task(file-agent)` = ③ 没进；自己动手但用 `write_file` = ② 没进 |
-| 「算一下桌面所有 txt 加起来多少行」 | `use_skill(shell-execution)`，或直接用 MCP `read`/`glob` 而不上 shell | 直接 `shell_executor` 写错语法（`if` 塞参数位、漏 `-Encoding UTF8`）= ④ 没进 |
+| 「算一下桌面所有 txt 加起来多少行」 | `use_skill(shell-execution)` → `pwsh_info` → `run_pwsh`，或直接用 MCP `read`/`glob` 而不上 shell | 直接 `shell_executor`（5.1）或不用 `pwsh-runner` = ④ 没进 |
 
 另：**当前会话永远看不到这次修改**——它首轮注入的是旧值，之后不再刷新。验证必须开新会话。
 
