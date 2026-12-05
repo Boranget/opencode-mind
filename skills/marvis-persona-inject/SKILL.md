@@ -67,7 +67,7 @@ python skills/marvis-persona-inject/scripts/inject_persona.py restore <BACKUP_JS
 | `skills/engineering-method/SKILL.md` | 计划、调试、重构、验证、Git、汇报、任务书 |
 | `skills/code-review/SKILL.md` | 评审清单、严重度、结论模板、任务书 |
 | `skills/<vendor>/SKILL.md` | 从 OpenCode 复制来的第三方 skill，来源见 `NOTICE` |
-| `skills/marvis-persona-inject/assets/persona-rules-compact.md` | **默认注入内容**，正文约 780 字节，加版本标记后约 800 字节。五条硬规则指针 + 冲突裁决条款 |
+| `skills/marvis-persona-inject/assets/persona-rules-compact.md` | **默认注入内容**，正文约 830 字节，加版本标记后约 850 字节。五条硬规则指针 + 冲突裁决条款 |
 
 `skills/` 是完整 skill 树：每个 `<name>/SKILL.md` 就是 Marvis 读取的文件，改哪份就是哪份，没有“源 → 生成”这一层。`skills/marvis-persona-inject/` 是 injector 自身，其余是本技能产出的行为基线 skill 与第三方 skill。
 

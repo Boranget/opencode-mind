@@ -30,7 +30,7 @@ BEGIN = "<!-- marvis-persona-inject:begin -->"
 END = "<!-- marvis-persona-inject:end -->"
 
 # 与 skills/marvis-persona-inject/VERSION 保持一致；verify 会打印注入块版本
-RULES_VERSION = "0.2.0"
+RULES_VERSION = "0.2.1"
 VERSION_MARKER = f"<!-- rules:v{RULES_VERSION} -->"
 
 # 实测 851 字节可完整注入，862 是接近上限的安全线
